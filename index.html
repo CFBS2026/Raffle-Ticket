@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Optional fallback for WebViews where window.print() is blocked -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
   <style>
     :root {
       --navy: #0f3b70;
@@ -33,7 +35,6 @@
       font-family: "Poppins", "Noto Sans Myanmar", sans-serif;
     }
 
-    /* Compact Mobile-Safe Toolbar */
     .bar {
       position: sticky;
       top: 0;
@@ -93,8 +94,8 @@
 
     .btn-r { background: #ffffff; color: var(--navy-dark); }
     .btn-p { background: var(--gold); color: var(--navy-dark); }
+    .btn-d { background: #e5e7eb; color: var(--navy-dark); }
 
-    /* A4 Sheet Wrapper */
     .wrap {
       padding: 12px 10px 30px;
       overflow-x: auto;
@@ -119,7 +120,6 @@
       break-after: auto;
     }
 
-    /* Ticket Container: 3 per A4 (~94mm each) */
     .ticket {
       width: 100%;
       height: 94mm;
@@ -128,7 +128,6 @@
       overflow: hidden;
     }
 
-    /* Front Frame with crisp SVG diagonal corners strictly at outer edge */
     .ticket.front {
       border: 2.5px solid var(--navy);
       background-color: #fff;
@@ -166,7 +165,6 @@
       grid-template-columns: 66% 34%;
     }
 
-    /* Panels */
     .panel {
       position: relative;
       display: flex;
@@ -208,7 +206,6 @@
     .ticket.front .scissors { left: calc(34% - 6px); }
     .ticket.back .scissors { left: calc(66% - 6px); }
 
-    /* Watermark */
     .wm {
       position: absolute;
       inset: 0;
@@ -231,7 +228,6 @@
       z-index: 1;
     }
 
-    /* Front Typography */
     .school-en {
       font-family: "Poppins", sans-serif;
       font-weight: 800;
@@ -241,280 +237,95 @@
       letter-spacing: 0.1px;
     }
 
-    .stub .school-en {
-      font-size: 12.5px;
-      text-align: center;
-    }
+    .stub .school-en { font-size: 12.5px; text-align: center; }
+    .buyer .school-en { font-size: 16.5px; }
 
-    .buyer .school-en {
-      font-size: 16.5px;
-    }
+    .fund-mm { font-weight: 700; color: #0b223f; line-height: 1.25; }
+    .stub .fund-mm { font-size: 10px; text-align: center; margin-top: 1px; }
+    .buyer .fund-mm { font-size: 12px; margin-top: 1px; }
 
-    .fund-mm {
-      font-weight: 700;
-      color: #0b223f;
-      line-height: 1.25;
-    }
+    .buyer-head { display: flex; align-items: flex-start; gap: 7px; }
+    .logo-top { width: 15mm; height: 15mm; object-fit: contain; flex-shrink: 0; }
+    .buyer-title-col { flex: 1; min-width: 0; text-align: center; }
 
-    .stub .fund-mm {
-      font-size: 10px;
-      text-align: center;
-      margin-top: 1px;
-    }
-
-    .buyer .fund-mm {
-      font-size: 12px;
-      margin-top: 1px;
-    }
-
-    .buyer-head {
-      display: flex;
-      align-items: flex-start;
-      gap: 7px;
-    }
-
-    .logo-top {
-      width: 15mm;
-      height: 15mm;
-      object-fit: contain;
-      flex-shrink: 0;
-    }
-
-    .buyer-title-col {
-      flex: 1;
-      min-width: 0;
-      text-align: center;
-    }
-
-    /* Notched Gold Ribbon */
-    .ribbon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin: 2mm auto 1.6mm;
-      position: relative;
-    }
-
+    .ribbon { display: inline-flex; align-items: center; justify-content: center; margin: 2mm auto 1.6mm; position: relative; }
     .ribbon-core {
       background: linear-gradient(90deg, #b88b24 0%, #f7e193 48%, #e2b84a 75%, #b88b24 100%);
-      color: #111827;
-      font-weight: 800;
-      padding: 1.5px 14px;
-      border-top: 1px solid #9c7419;
-      border-bottom: 1px solid #9c7419;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-      white-space: nowrap;
-      position: relative;
-      z-index: 2;
+      color: #111827; font-weight: 800; padding: 1.5px 14px;
+      border-top: 1px solid #9c7419; border-bottom: 1px solid #9c7419;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); white-space: nowrap; position: relative; z-index: 2;
     }
+    .stub .ribbon-core { font-size: 12px; padding: 2px 11px; }
+    .buyer .ribbon-core { font-size: 14px; padding: 2.2px 20px; }
 
-    .stub .ribbon-core {
-      font-size: 12px;
-      padding: 2px 11px;
-    }
+    .rib-tail { width: 10px; height: 18px; background: #c99a2e; position: relative; z-index: 1; top: 2px; }
+    .rib-tail.l { margin-right: -4px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 35% 50%); }
+    .rib-tail.r { margin-left: -4px; clip-path: polygon(0 0, 100% 0, 65% 50%, 100% 100%, 0 100%); }
 
-    .buyer .ribbon-core {
-      font-size: 14px;
-      padding: 2.2px 20px;
-    }
+    .fields { display: flex; flex-direction: column; gap: 2.3mm; }
+    .stub .fields { gap: 2mm; font-size: 9px; }
+    .buyer .fields { gap: 2.3mm; font-size: 10px; }
 
-    .rib-tail {
-      width: 10px;
-      height: 18px;
-      background: #c99a2e;
-      position: relative;
-      z-index: 1;
-      top: 2px;
-    }
-
-    .rib-tail.l {
-      margin-right: -4px;
-      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 35% 50%);
-    }
-
-    .rib-tail.r {
-      margin-left: -4px;
-      clip-path: polygon(0 0, 100% 0, 65% 50%, 100% 100%, 0 100%);
-    }
-
-    /* Form Fields */
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 2.3mm;
-    }
-
-    .stub .fields {
-      gap: 2mm;
-      font-size: 9px;
-    }
-
-    .buyer .fields {
-      gap: 2.3mm;
-      font-size: 10px;
-    }
-
-    .f-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 5px;
-    }
-
-    .f-icon {
-      width: 14px;
-      text-align: center;
-      font-size: 11px;
-      color: var(--navy);
-      flex-shrink: 0;
-      line-height: 1.1;
-    }
-
-    .f-lbl {
-      font-weight: 700;
-      color: #111827;
-      white-space: nowrap;
-    }
-
-    .f-dots {
-      flex: 1;
-      border-bottom: 1.1px dotted #4b5563;
-      height: 11px;
-    }
+    .f-row { display: flex; align-items: flex-end; gap: 5px; }
+    .f-icon { width: 14px; text-align: center; font-size: 11px; color: var(--navy); flex-shrink: 0; line-height: 1.1; }
+    .f-lbl { font-weight: 700; color: #111827; white-space: nowrap; }
+    .f-dots { flex: 1; border-bottom: 1.1px dotted #4b5563; height: 11px; }
 
     .seller-row {
-      margin-top: auto;
-      padding-top: 1.8mm;
-      border-top: 1px solid #d1d5db;
-      display: flex;
-      align-items: flex-end;
-      gap: 5px;
-      font-size: 9px;
-      font-weight: 700;
+      margin-top: auto; padding-top: 1.8mm; border-top: 1px solid #d1d5db;
+      display: flex; align-items: flex-end; gap: 5px; font-size: 9px; font-weight: 700;
     }
 
-    .buyer-note {
-      text-align: center;
-      font-size: 8.5px;
-      line-height: 1.3;
-      color: #111827;
-      margin-top: 1mm;
-    }
+    .buyer-note { text-align: center; font-size: 8.5px; line-height: 1.3; color: #111827; margin-top: 1mm; }
+    .buyer-note .seller-row { width: 55%; margin: 0 0 1.2mm auto; padding-top: 0; border-top: 0; justify-content: flex-end; }
+    .buyer-note strong { display: block; font-size: 9.2px; font-weight: 800; }
 
-    .buyer-note .seller-row {
-      width: 55%;
-      margin: 0 0 1.2mm auto;
-      padding-top: 0;
-      border-top: 0;
-      justify-content: flex-end;
-    }
+    .back-head { text-align: center; margin-bottom: 2.5mm; }
+    .back-head .school-en { font-size: 17px; color: var(--navy); }
+    .back-head .fund-mm { font-size: 11px; color: #111827; margin-top: 1px; }
 
-    .buyer-note strong {
-      display: block;
-      font-size: 9.2px;
-      font-weight: 800;
-    }
-
-    /* Back Side Styling matching 1000007665.jpg */
-    .back-head {
-      text-align: center;
-      margin-bottom: 2.5mm;
-    }
-
-    .back-head .school-en {
-      font-size: 17px;
-      color: var(--navy);
-    }
-
-    .back-head .fund-mm {
-      font-size: 11px;
-      color: #111827;
-      margin-top: 1px;
-    }
-
-    .prize-section {
-      position: relative;
-      margin: 2mm 0 2.5mm;
-      padding-top: 4.2mm;
-    }
-
+    .prize-section { position: relative; margin: 2mm 0 2.5mm; padding-top: 4.2mm; }
     .prize-pill {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      background: linear-gradient(180deg, #1b508f 0%, #0f3b70 100%);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 16px;
-      border-radius: 999px;
-      white-space: nowrap;
-      z-index: 3;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(180deg, #1b508f 0%, #0f3b70 100%); color: #fff;
+      font-size: 10px; font-weight: 700; padding: 2px 16px; border-radius: 999px;
+      white-space: nowrap; z-index: 3; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
 
     .prize-box {
-      border: 1.6px solid var(--gold);
-      border-radius: 8px;
-      padding: 5.5mm 7mm 3.5mm;
-      background: rgba(255, 255, 255, 0.65);
-      display: flex;
-      flex-direction: column;
-      gap: 1.8mm;
-      font-size: 10.2px;
-      font-weight: 700;
+      border: 1.6px solid var(--gold); border-radius: 8px; padding: 5.5mm 7mm 3.5mm;
+      background: rgba(255, 255, 255, 0.65); display: flex; flex-direction: column;
+      gap: 1.8mm; font-size: 10.2px; font-weight: 700;
     }
 
-    .p-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    .p-row { display: flex; justify-content: space-between; align-items: center; }
+    .p-star { color: #c99a2e; margin-right: 5px; font-size: 11px; }
 
-    .p-star {
-      color: #c99a2e;
-      margin-right: 5px;
-      font-size: 11px;
-    }
-
-    .draw-lines {
-      display: flex;
-      flex-direction: column;
-      gap: 2mm;
-      font-size: 10px;
-      font-weight: 700;
-      margin-top: auto;
-    }
-
+    .draw-lines { display: flex; flex-direction: column; gap: 2mm; font-size: 10px; font-weight: 700; margin-top: auto; }
     .draw-date-value, .draw-time-value {
-      flex: 1;
-      min-height: 12px;
-      border-bottom: 1.1px dotted #4b5563;
-      font-weight: 800;
-      color: #0f3b70;
-      padding-left: 3px;
-      white-space: nowrap;
+      flex: 1; min-height: 12px; border-bottom: 1.1px dotted #4b5563;
+      font-weight: 800; color: #0f3b70; padding-left: 3px; white-space: nowrap;
     }
 
     .back-stub-badge {
-      background: #f8fafc;
-      border: 1.5px solid var(--gold);
-      border-radius: 6px;
-      padding: 4px 12px;
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--navy);
+      background: #f8fafc; border: 1.5px solid var(--gold); border-radius: 6px;
+      padding: 4px 12px; font-size: 11px; font-weight: 800; color: var(--navy);
     }
 
     @media print {
-      @page {
-        size: A4 portrait;
-        margin: 0;
-      }
+      @page { size: A4 portrait; margin: 0; }
       body { background: #fff; }
       .bar { display: none !important; }
       .wrap { padding: 0; overflow: visible; }
-      .sheet { margin: 0; box-shadow: none; }
+      .sheet {
+        margin: 0;
+        box-shadow: none;
+        width: 210mm;
+        height: 296.5mm;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet:last-child { page-break-after: auto; break-after: auto; }
     }
   </style>
 </head>
@@ -530,8 +341,9 @@
     <label>WM <input id="op" type="range" min="0.05" max="0.35" step="0.01" value="0.14" /></label>
     <label>အရွယ် <input id="sz" type="range" min="40" max="90" step="1" value="68" /></label>
     <label><input id="showBackNo" type="checkbox" checked /> နောက်ကျော နံပါတ်ပြ</label>
-    <button class="btn-r" onclick="render()">ပြန်စီ</button>
-    <button class="btn-p" onclick="window.print()">Print / Save PDF</button>
+    <button class="btn-r" type="button" onclick="render()">ပြန်စီ</button>
+    <button class="btn-p" type="button" onclick="handlePrint()">Print / Save PDF</button>
+    <button class="btn-d" type="button" onclick="downloadPdf()">PDF ဖိုင်ဒေါင်းလုဒ်</button>
   </div>
 
   <div class="wrap" id="wrap"></div>
@@ -579,10 +391,7 @@
                 <div class="f-row"><span class="f-lbl">နေရပ်လိပ်စာ:</span><span class="f-dots"></span></div>
                 <div class="f-row"><span class="f-lbl">ဖုန်းနံပါတ်:</span><span class="f-dots"></span></div>
               </div>
-              <div class="seller-row">
-                <span class="f-lbl">ရောင်းချသူ</span>
-                <span class="f-dots"></span>
-              </div>
+              <div class="seller-row"><span class="f-lbl">ရောင်းချသူ</span><span class="f-dots"></span></div>
             </div>
 
             <div class="panel buyer">
@@ -599,15 +408,12 @@
                 <div class="fields" style="margin-top:4.5mm">
                   <div class="f-row"><span class="f-icon">👤</span><span class="f-lbl">အမည်:</span><span class="f-dots"></span></div>
                   <div class="f-row"><span class="f-icon">💵</span><span class="f-lbl">အလှူငွေ : ${amount}</span></div>
-                  <div class="f-row"><span class="f-icon">🏡</span><span class="f-lbl">နေရပ်လိပ်စာ:</span><span class="f-dots"></span></div>
+                  <div class="f-row"><span class="f-icon">📍</span><span class="f-lbl">နေရပ်လိပ်စာ:</span><span class="f-dots"></span></div>
                   <div class="f-row"><span class="f-icon">📞</span><span class="f-lbl">ဖုန်းနံပါတ်:</span><span class="f-dots"></span></div>
                 </div>
               </div>
               <div class="buyer-note">
-                <div class="seller-row">
-                  <span class="f-lbl">ရောင်းချသူ :</span>
-                  <span class="f-dots"></span>
-                </div>
+                <div class="seller-row"><span class="f-lbl">ရောင်းချသူ :</span><span class="f-dots"></span></div>
                 <strong>အားပေးမှုကို အထူးကျေးဇူးတင်ပါသည်။</strong>
                 <span>(ဆုမဲများနှင့် ထီဖွင့်ရက် နောက်ကျောတွင် ကြည့်ရန်)</span>
               </div>
@@ -632,11 +438,11 @@
                 <div class="prize-section">
                   <div class="prize-pill">🏆 ဆုအမျိုးအစားများ (စုစုပေါင်း ၇ ဆု)</div>
                   <div class="prize-box">
-                    <div class="p-row"><span><span class="p-star">★</span>ပထမဆု -</span><span>၁၀ သိန်း ကျပ် (၁) ဆု</span></div>
-                    <div class="p-row"><span><span class="p-star">★</span>ဒုတိယဆု -</span><span>၅ သိန်း ကျပ် (၁) ဆု</span></div>
-                    <div class="p-row"><span><span class="p-star">★</span>တတိယဆု -</span><span>၃ သိန်း ကျပ် (၁) ဆု</span></div>
-                    <div class="p-row"><span><span class="p-star">•</span>နှစ်သိမ့်ဆု -</span><span>၁ သိန်း ကျပ် (၂) ဆု</span></div>
-                    <div class="p-row"><span><span class="p-star">•</span>နှစ်သိမ့်ဆု -</span><span>၅ သောင်း ကျပ် (၂) ဆု</span></div>
+                    <div class="p-row"><span><span class="p-star">★</span>ပထမဆု -</span><span>၁၀ သိန်း ကျပ် (၁ ဆု)</span></div>
+                    <div class="p-row"><span><span class="p-star">★</span>ဒုတိယဆု -</span><span>၅ သိန်း ကျပ် (၁ ဆု)</span></div>
+                    <div class="p-row"><span><span class="p-star">★</span>တတိယဆု -</span><span>၃ သိန်း ကျပ် (၁ ဆု)</span></div>
+                    <div class="p-row"><span><span class="p-star">•</span>နှစ်သိမ့်ဆု -</span><span>၁ သိန်း ကျပ် (၂ ဆု)</span></div>
+                    <div class="p-row"><span><span class="p-star">•</span>နှစ်သိမ့်ဆု -</span><span>၅ သောင်း ကျပ် (၂ ဆု)</span></div>
                   </div>
                 </div>
               </div>
@@ -673,9 +479,46 @@
       for (let i = 0; i < codes.length; i += 3) {
         const part = codes.slice(i, i + 3);
         html += `<div class="sheet">${part.map((c) => frontCard(c, amt)).join("")}</div>`;
-        html += `<div class="sheet">${part.map((c) => backCard(c, showNo)).join("").replaceAll('<span class="draw-date-value"></span>', `<span class="draw-date-value">${drawDate}</span>`).replaceAll('<span class="draw-time-value"></span>', `<span class="draw-time-value">${drawTime}</span>`)}</div>`;
+        html += `<div class="sheet">${part.map((c) => backCard(c, showNo)).join("")
+          .replaceAll('<span class="draw-date-value"></span>', `<span class="draw-date-value">${drawDate}</span>`)
+          .replaceAll('<span class="draw-time-value"></span>', `<span class="draw-time-value">${drawTime}</span>`)}</div>`;
       }
       document.getElementById("wrap").innerHTML = html;
+    }
+
+    function handlePrint() {
+      const isWebView = /wv|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
+      try {
+        window.print();
+        if (isWebView) {
+          setTimeout(() => {
+            alert("App ထဲတွင် Print dialog မပွင့်ပါက 'PDF ဖိုင်ဒေါင်းလုဒ်' ကို နှိပ်ပါ သို့မဟုတ် External Browser (Chrome/Safari) ဖြင့် ဖွင့်ပါ။");
+          }, 300);
+        }
+      } catch (err) {
+        downloadPdf();
+      }
+    }
+
+    function downloadPdf() {
+      const wrap = document.getElementById("wrap");
+      if (!wrap || !wrap.innerHTML.trim()) return;
+      if (typeof window.html2pdf === "function") {
+        const grp = document.getElementById("grp").value;
+        const s = pad3(parseInt(document.getElementById("s").value || 0, 10));
+        const e = pad3(parseInt(document.getElementById("e").value || 0, 10));
+        const opt = {
+          margin: 0,
+          filename: `CFBS_Raffle_${grp}_${s}-${e}.pdf`,
+          image: { type: "jpeg", quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: { mode: ["css", "legacy"] }
+        };
+        html2pdf().set(opt).from(wrap).save();
+      } else {
+        alert("Offline/WebView ဖြစ်နေ၍ PDF library မတက်ပါ။ Browser ဖြင့် ဖွင့်ပြီး Save as PDF လုပ်ပါ။");
+      }
     }
 
     document.getElementById("logoFile").addEventListener("change", (ev) => {
