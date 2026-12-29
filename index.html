@@ -7,7 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
-  <!-- Optional fallback for WebViews where window.print() is blocked -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
   <style>
     :root {
@@ -97,25 +96,38 @@
     .btn-d { background: #e5e7eb; color: var(--navy-dark); }
 
     .wrap {
-      padding: 12px 10px 30px;
-      overflow-x: auto;
+      padding: 12px 8px 30px;
+      overflow-x: hidden;
+    }
+
+    .sheet-scaler {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .sheet-scaler:last-child {
+      margin-bottom: 0;
     }
 
     .sheet {
       width: 210mm;
       height: 297mm;
-      margin: 0 auto 14px;
+      margin: 0;
       background: #fff;
       padding: 5mm 5.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+      transform-origin: top center;
       page-break-after: always;
       break-after: page;
     }
 
-    .sheet:last-child {
+    .sheet-scaler:last-child .sheet {
       page-break-after: auto;
       break-after: auto;
     }
@@ -312,20 +324,34 @@
       padding: 4px 12px; font-size: 11px; font-weight: 800; color: var(--navy);
     }
 
+    .status-msg {
+      width: 100%;
+      font-size: 11.5px;
+      color: var(--gold-light);
+      margin-top: 2px;
+    }
+
     @media print {
       @page { size: A4 portrait; margin: 0; }
       body { background: #fff; }
       .bar { display: none !important; }
       .wrap { padding: 0; overflow: visible; }
+      .sheet-scaler {
+        overflow: visible;
+        margin: 0;
+        display: block;
+        height: auto !important;
+      }
       .sheet {
         margin: 0;
         box-shadow: none;
         width: 210mm;
         height: 296.5mm;
+        transform: none !important;
         page-break-after: always;
         break-after: page;
       }
-      .sheet:last-child { page-break-after: auto; break-after: auto; }
+      .sheet-scaler:last-child .sheet { page-break-after: auto; break-after: auto; }
     }
   </style>
 </head>
@@ -344,6 +370,7 @@
     <button class="btn-r" type="button" onclick="render()">ပြန်စီ</button>
     <button class="btn-p" type="button" onclick="handlePrint()">Print / Save PDF</button>
     <button class="btn-d" type="button" onclick="downloadPdf()">PDF ဖိုင်ဒေါင်းလုဒ်</button>
+    <div class="status-msg" id="statusMsg"></div>
   </div>
 
   <div class="wrap" id="wrap"></div>
@@ -363,6 +390,11 @@
 
     let logoUrl = DEFAULT_LOGO;
     const pad3 = (n) => String(n).padStart(3, "0");
+
+    function setStatus(msg) {
+      const el = document.getElementById("statusMsg");
+      if (el) el.textContent = msg || "";
+    }
 
     function ribbonHtml(label) {
       return `
@@ -461,6 +493,22 @@
       `;
     }
 
+    function fitSheets() {
+      if (window.matchMedia && window.matchMedia("print").matches) return;
+      const wrap = document.getElementById("wrap");
+      if (!wrap) return;
+      const avail = Math.max(240, wrap.clientWidth - 16);
+      wrap.querySelectorAll(".sheet-scaler").forEach((box) => {
+        const sheet = box.querySelector(".sheet");
+        if (!sheet) return;
+        const sheetW = sheet.offsetWidth || 794;
+        const sheetH = sheet.offsetHeight || 1122;
+        const scale = Math.min(1, avail / sheetW);
+        sheet.style.transform = `scale(${scale})`;
+        box.style.height = `${Math.ceil(sheetH * scale)}px`;
+      });
+    }
+
     function render() {
       document.documentElement.style.setProperty("--wm-op", document.getElementById("op").value);
       document.documentElement.style.setProperty("--wm-sz", document.getElementById("sz").value + "%");
@@ -478,46 +526,89 @@
       let html = "";
       for (let i = 0; i < codes.length; i += 3) {
         const part = codes.slice(i, i + 3);
-        html += `<div class="sheet">${part.map((c) => frontCard(c, amt)).join("")}</div>`;
-        html += `<div class="sheet">${part.map((c) => backCard(c, showNo)).join("")
+        const frontHtml = part.map((c) => frontCard(c, amt)).join("");
+        const backHtml = part
+          .map((c) => backCard(c, showNo))
+          .join("")
           .replaceAll('<span class="draw-date-value"></span>', `<span class="draw-date-value">${drawDate}</span>`)
-          .replaceAll('<span class="draw-time-value"></span>', `<span class="draw-time-value">${drawTime}</span>`)}</div>`;
+          .replaceAll('<span class="draw-time-value"></span>', `<span class="draw-time-value">${drawTime}</span>`);
+
+        html += `<div class="sheet-scaler"><div class="sheet">${frontHtml}</div></div>`;
+        html += `<div class="sheet-scaler"><div class="sheet">${backHtml}</div></div>`;
       }
       document.getElementById("wrap").innerHTML = html;
+      requestAnimationFrame(fitSheets);
     }
 
     function handlePrint() {
-      const isWebView = /wv|Android.*Version\/[\d.]+/i.test(navigator.userAgent);
+      const isCapacitor = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      setStatus("");
       try {
         window.print();
-        if (isWebView) {
+        if (isCapacitor) {
           setTimeout(() => {
-            alert("App ထဲတွင် Print dialog မပွင့်ပါက 'PDF ဖိုင်ဒေါင်းလုဒ်' ကို နှိပ်ပါ သို့မဟုတ် External Browser (Chrome/Safari) ဖြင့် ဖွင့်ပါ။");
-          }, 300);
+            setStatus("App Print မပွင့်ပါက 'PDF ဖိုင်ဒေါင်းလုဒ်' ကို နှိပ်ပါ။");
+          }, 500);
         }
       } catch (err) {
         downloadPdf();
       }
     }
 
-    function downloadPdf() {
-      const wrap = document.getElementById("wrap");
-      if (!wrap || !wrap.innerHTML.trim()) return;
-      if (typeof window.html2pdf === "function") {
-        const grp = document.getElementById("grp").value;
-        const s = pad3(parseInt(document.getElementById("s").value || 0, 10));
-        const e = pad3(parseInt(document.getElementById("e").value || 0, 10));
-        const opt = {
-          margin: 0,
-          filename: `CFBS_Raffle_${grp}_${s}-${e}.pdf`,
-          image: { type: "jpeg", quality: 0.96 },
-          html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: { mode: ["css", "legacy"] }
-        };
-        html2pdf().set(opt).from(wrap).save();
-      } else {
-        alert("Offline/WebView ဖြစ်နေ၍ PDF library မတက်ပါ။ Browser ဖြင့် ဖွင့်ပြီး Save as PDF လုပ်ပါ။");
+    async function downloadPdf() {
+      const sheets = Array.from(document.querySelectorAll("#wrap .sheet"));
+      if (!sheets.length) return;
+
+      if (typeof window.html2pdf !== "function") {
+        setStatus("PDF library မတက်သေးပါ (အင်တာနက်/CDN စစ်ပါ သို့မဟုတ် Browser ဖြင့် Print လုပ်ပါ)။");
+        return;
+      }
+
+      const grp = document.getElementById("grp").value;
+      const s = pad3(parseInt(document.getElementById("s").value || 0, 10));
+      const e = pad3(parseInt(document.getElementById("e").value || 0, 10));
+      const filename = `CFBS_Raffle_${grp}_${s}-${e}.pdf`;
+
+      setStatus("PDF ထုတ်နေပါသည်... ခဏစောင့်ပါ။");
+
+      const tempContainer = document.createElement("div");
+      tempContainer.style.position = "fixed";
+      tempContainer.style.left = "-99999px";
+      tempContainer.style.top = "0";
+      tempContainer.style.width = "210mm";
+      tempContainer.style.background = "#fff";
+
+      sheets.forEach((orig, idx) => {
+        const clone = orig.cloneNode(true);
+        clone.style.transform = "none";
+        clone.style.margin = "0";
+        clone.style.boxShadow = "none";
+        if (idx < sheets.length - 1) {
+          clone.style.pageBreakAfter = "always";
+          clone.style.breakAfter = "page";
+        }
+        tempContainer.appendChild(clone);
+      });
+
+      document.body.appendChild(tempContainer);
+
+      try {
+        await html2pdf()
+          .set({
+            margin: 0,
+            filename,
+            image: { type: "jpeg", quality: 0.95 },
+            html2canvas: { scale: 2, useCORS: true, letterRendering: true, scrollY: 0 },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+            pagebreak: { mode: ["css", "legacy"] }
+          })
+          .from(tempContainer)
+          .save();
+        setStatus(`ပြီးပါပြီ: ${filename}`);
+      } catch (err) {
+        setStatus("PDF ထုတ်ရာတွင် အမှားဖြစ်ပါသည်: " + (err && err.message ? err.message : err));
+      } finally {
+        tempContainer.remove();
       }
     }
 
@@ -537,6 +628,7 @@
     document.getElementById("showBackNo").addEventListener("change", render);
     document.getElementById("drawDate").addEventListener("input", render);
     document.getElementById("drawTime").addEventListener("input", render);
+    window.addEventListener("resize", fitSheets);
     render();
   </script>
 </body>
